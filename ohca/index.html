@@ -181,17 +181,17 @@
 @media(prefers-color-scheme:light){
  :root:not([data-theme="dark"]){
   --bg:#f4f7f8;--surface:#fff;--surface2:#e9f0f2;--border:#cad8dd;
-  --accent:#087d8a;--accent2:#087a4f;--accent3:#9a6500;--accent4:#087a4f;
-  --metro:#b94a12;--county:#6552c9;--text:#14262e;--text-muted:#526a74;
-  --amber:#9a6500;--track:#cad8dd;--shadow:0 18px 50px rgba(30,63,75,.11);
+  --accent:#066a75;--accent2:#087a4f;--accent3:#7f5300;--accent4:#087a4f;
+  --metro:#9f3f0f;--county:#6552c9;--text:#14262e;--text-muted:#526a74;
+  --amber:#7f5300;--track:#cad8dd;--shadow:0 18px 50px rgba(30,63,75,.11);
   --chart-text:#314d58;--chart-grid:rgba(82,106,116,.12);color-scheme:light;
  }
 }
 :root[data-theme="light"]{
  --bg:#f4f7f8;--surface:#fff;--surface2:#e9f0f2;--border:#cad8dd;
- --accent:#087d8a;--accent2:#087a4f;--accent3:#9a6500;--accent4:#087a4f;
- --metro:#b94a12;--county:#6552c9;--text:#14262e;--text-muted:#526a74;
- --amber:#9a6500;--track:#cad8dd;--shadow:0 18px 50px rgba(30,63,75,.11);
+ --accent:#066a75;--accent2:#087a4f;--accent3:#7f5300;--accent4:#087a4f;
+ --metro:#9f3f0f;--county:#6552c9;--text:#14262e;--text-muted:#526a74;
+ --amber:#7f5300;--track:#cad8dd;--shadow:0 18px 50px rgba(30,63,75,.11);
  --chart-text:#314d58;--chart-grid:rgba(82,106,116,.12);color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -1465,7 +1465,7 @@ function makeSuccessChart(canvasId,chartKey,regs,hl,isM){
 function locationLegendOptions(){
  return {position:'bottom',labels:{color:CD.color,font:{size:14},boxWidth:12,padding:10,generateLabels:(chart)=>{
   const names=chart.data.labels||[],values=chart.data.datasets[0]?.data||[],meta=chart.getDatasetMeta(0),total=values.reduce((sum,value)=>sum+(Number(value)||0),0);
-  return names.map((name,index)=>{const style=meta.controller.getStyle(index);return {text:`${name} ${total?((Number(values[index])||0)/total*100).toFixed(1):'0.0'}%`,fillStyle:style.backgroundColor,strokeStyle:style.borderColor,lineWidth:style.borderWidth,hidden:!chart.getDataVisibility(index),index};});
+  return names.map((name,index)=>{const style=meta.controller.getStyle(index);return {text:`${name} ${total?((Number(values[index])||0)/total*100).toFixed(1):'0.0'}%`,fillStyle:style.backgroundColor,strokeStyle:style.borderColor,lineWidth:style.borderWidth,fontColor:chart.legend?.options?.labels?.color||chartThemePalette().text,hidden:!chart.getDataVisibility(index),index};});
  }}};
 }
 function renderLocationChart(region){
