@@ -1626,7 +1626,7 @@ function renderTable(){
 
 // ===== SELECT GROUP/REGION =====
 function selectGroup(type){
- if(currentPage==='trend'){trendRegion='全國';renderTrendCharts('全國');renderButtons();return;}
+ if(currentPage==='trend'){currentGroup=type;currentRegion=null;trendRegion=null;renderButtons();renderTrendCharts(null);return;}
  currentGroup=type;currentRegion=null;
  renderButtons();
  const regs=type==='metro'?METRO:COUNTIES;
@@ -1694,21 +1694,20 @@ function showTrend(){
  document.getElementById('trendContent').style.display='';
  document.getElementById('yearSubtitle').textContent='各縣市年度指標趨勢（全國 2015–2025年 ‧ 縣市 2021–2025年）';
  document.getElementById('yearBanner').classList.remove('show');
- // 趨勢頁隱藏「全部直轄市」「全部縣市」群組按鈕（趨勢頁不支援群組聚合）
- document.getElementById('btnGroupMetro').style.display='none';
- document.getElementById('btnGroupCounty').style.display='none';
- // 若之前是群組檢視（currentRegion 為 null），進入趨勢頁時重置為全國
- if(!currentRegion)currentRegion='全國';
- currentGroup=null;
- trendRegion=currentRegion;
+ // 趨勢頁支援群組聚合，群組選項保留；若原本就是群組檢視則沿用，否則預設全國
+ if(!currentGroup&&!currentRegion)currentRegion='全國';
+ trendRegion=currentGroup?null:currentRegion;
  renderButtons();
- renderTrendCharts(currentRegion);
+ renderTrendCharts(currentGroup?null:currentRegion);
  syncControls();
 }
 
 function renderTrendCharts(region){
- const isNat=(region==='全國');
- document.getElementById('trendTitle').textContent=`年度趨勢 — ${region}`;
+ // 趨勢頁支援群組聚合：currentGroup 為 'metro'／'county' 時改走群組分支
+ const group=(currentPage==='trend')?currentGroup:null;
+ const groupLabel=group==='metro'?'全部直轄市':group==='county'?'全部縣市':null;
+ const isNat=(!group&&region==='全國');
+ document.getElementById('trendTitle').textContent=`年度趨勢 — ${groupLabel||region}`;
  // 只有全國總計時才顯示「含港消」
  const sub=document.getElementById('trendOhcaSubtitle');
  if(sub)sub.textContent=isNat?'到院前心肺功能停止（含港消）':'到院前心肺功能停止';
@@ -1723,35 +1722,34 @@ function renderTrendCharts(region){
  const pcVals  = pcStart >= 0 ? trendNational.per_capita.slice(pcStart)   : trendNational.per_capita;
  renderTrendPerCapita(pcYrs, pcVals, true);
  } else {
- // County: build 2021–2025 data
+ // 縣市／群組：2021–2025 五年度。單一縣市即 regs 只有一個元素，與群組共用同一條計算路徑
  const yrs=['110年','111年','112年','113年','114年'];
- const ohcaVals=yrs.map(y=>{const d=ohcaDataAll[y];return d&&d[region]?d[region].ohca:null;});
- const srVals=yrs.map(y=>{
- const rd=rescueDataAll[y];const od=ohcaDataAll[y];
- if(!rd||!od||!rd[region]||!od[region])return null;
- const r=rd[region],o=od[region];
- if(r.total_success==null||o.ohca==null)return null;
- return parseFloat(pct(r.total_success,o.ohca));
+ const regs=group?(group==='metro'?METRO:COUNTIES):[region];
+ // 逐年加總；任一地區該指標缺值則整年留空（與主頁 computeGroupData 的處理一致）
+ const agg=yrs.map(y=>{
+ const od=ohcaDataAll[y]||{},rd=rescueDataAll[y]||{},popd=populationAll[y]||{};
+ let ohca=0,hasOhca=false,rOhca=0,succ=0,disc=0,pop=0;
+ let hasSucc=true,hasDisc=true,hasDen=true;
+ regs.forEach(r=>{
+ const o=od[r],re=rd[r];
+ if(o&&o.ohca!=null){ohca+=o.ohca;hasOhca=true;}
+ if(re&&re.ohca!=null)rOhca+=re.ohca; else hasDen=false;
+ if(re&&re.total_success!=null)succ+=re.total_success; else hasSucc=false;
+ if(re&&re.discharge!=null)disc+=re.discharge; else hasDisc=false;
+ if(popd[r])pop+=popd[r];
  });
- const drVals=yrs.map(y=>{
- const rd=rescueDataAll[y];const od=ohcaDataAll[y];
- if(!rd||!od||!rd[region])return null;
- const r=rd[region],o=od[region]||{};
- if(r.discharge==null)return null;
- if(r.ohca==null)return null;
- return parseFloat(pct(r.discharge,r.ohca));
- });
- const pcVals=yrs.map(y=>{
- const rd=rescueDataAll[y],popd=populationAll[y];
- if(!rd||!popd||!rd[region]||!popd[region])return null;
- const discharge=rd[region].discharge;
- if(discharge==null)return null;
- return parseFloat((discharge/popd[region]*100000).toFixed(1));
+ return{
+ ohca:hasOhca?ohca:null,
+ // 分母一律用 rescueDataAll 的 ohca，與 KPI 卡、全縣市比較表的算法一致
+ sr:(hasSucc&&hasDen&&rOhca)?parseFloat(pct(succ,rOhca)):null,
+ dr:(hasDisc&&hasDen&&rOhca)?parseFloat(pct(disc,rOhca)):null,
+ pc:(hasDisc&&pop)?parseFloat((disc/pop*100000).toFixed(1)):null
+ };
  });
  const yrsLabels = yrs.map(y =>toAD(y).replace('年',''));
- renderTrendOhca(yrsLabels,ohcaVals,false);
- renderTrendRates(yrsLabels,srVals,drVals,false);
- renderTrendPerCapita(yrsLabels,pcVals,false);
+ renderTrendOhca(yrsLabels,agg.map(a=>a.ohca),false);
+ renderTrendRates(yrsLabels,agg.map(a=>a.sr),agg.map(a=>a.dr),false);
+ renderTrendPerCapita(yrsLabels,agg.map(a=>a.pc),false);
  }
 }
 
@@ -1815,7 +1813,7 @@ function isLightTheme(){return document.documentElement.dataset.theme==='light'|
 function syncChartThemeTokens(){const p=chartThemePalette();CD.color=p.text;CD.grid=p.grid;}
 function redrawChartsForTheme(){
  syncChartThemeTokens();
- if(currentPage==='trend')renderTrendCharts(currentRegion||'全國');
+ if(currentPage==='trend')renderTrendCharts(currentGroup?null:(currentRegion||'全國'));
  else switchYear(currentYear);
 }
 function toggleTheme(){
